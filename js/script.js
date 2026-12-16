@@ -405,6 +405,7 @@ function onMultiValueEvent() {
 function onExit() {
     document.getElementById("btn6").addEventListener("click", function (event) {
         console.log("Exit button clicked");
+        clevertap.event.push("Exit Intent");
     });
 }
 

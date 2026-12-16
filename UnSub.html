@@ -1,0 +1,355 @@
+<!doctype html>
+<html>
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Unsubscribe</title>
+        <script type="text/javascript">
+            var clevertap = {
+                event: [],
+                profile: [],
+                region: "sg1",
+                account: [],
+                onUserLogin: [],
+                notifications: [],
+                privacy: [],
+            };
+            clevertap.account.push({ id: "9W6-8W9-547Z" });
+            clevertap.privacy.push({ optOut: false });
+            clevertap.privacy.push({ useIP: false });
+            (function () {
+                // Current CleverTap unsubscribe SDK (replaces the old static.clevertap.com/js/a.js).
+                // It reads page_type from the link, so group links return only the campaign's group(s).
+                var wzrk = document.createElement("script");
+                wzrk.type = "text/javascript";
+                wzrk.async = true;
+                wzrk.src =
+                    "https://d2r1yp2w7bby2u.cloudfront.net/js/clevertap.min.js";
+                wzrk.onerror = function () {
+                    wzrk_email_fetched_failed({ error: "Failed to load SDK" });
+                };
+                var s = document.getElementsByTagName("script")[0];
+                s.parentNode.insertBefore(wzrk, s);
+            })();
+        </script>
+        <style>
+            body {
+                font-family: Arial, sans-serif;
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                min-height: 100vh;
+                margin: 0;
+                background: #f5f5f5;
+            }
+
+            .card {
+                background: white;
+                border-radius: 12px;
+                padding: 40px;
+                max-width: 420px;
+                width: 90%;
+                text-align: center;
+                box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+            }
+
+            h2 {
+                margin-bottom: 8px;
+            }
+
+            .underline {
+                display: inline-block;
+                border-bottom: 3px solid #00c853;
+                padding-bottom: 2px;
+            }
+
+            p {
+                color: #555;
+                font-size: 14px;
+                line-height: 1.6;
+                margin: 16px 0;
+            }
+
+            .email {
+                font-weight: bold;
+                color: #222;
+            }
+
+            #groups {
+                text-align: left;
+                margin: 20px auto 0;
+                display: inline-block;
+            }
+
+            .group-row {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                margin: 10px 0;
+                font-size: 15px;
+                color: #222;
+            }
+
+            .group-row input {
+                width: 18px;
+                height: 18px;
+                accent-color: #e91e8c;
+            }
+
+            .group-row.done {
+                color: #999;
+            }
+
+            .buttons {
+                display: flex;
+                gap: 16px;
+                justify-content: center;
+                margin-top: 24px;
+            }
+
+            .btn-yes {
+                background: #e91e8c;
+                color: white;
+                border: none;
+                padding: 14px 40px;
+                border-radius: 6px;
+                font-size: 15px;
+                font-weight: bold;
+                cursor: pointer;
+            }
+
+            .btn-no {
+                background: white;
+                color: #333;
+                border: 2px solid #ccc;
+                padding: 14px 40px;
+                border-radius: 6px;
+                font-size: 15px;
+                font-weight: bold;
+                cursor: pointer;
+            }
+
+            .btn-yes:hover {
+                background: #c2185b;
+            }
+
+            .btn-no:hover {
+                background: #f5f5f5;
+            }
+
+            .btn-yes:disabled {
+                background: #ccc;
+                cursor: not-allowed;
+            }
+
+            #message {
+                display: none;
+                font-weight: bold;
+                margin-top: 20px;
+                color: #555;
+            }
+
+            #message.ok {
+                color: #00c853;
+            }
+
+            #loading {
+                color: #999;
+                font-size: 14px;
+            }
+        </style>
+    </head>
+
+    <body>
+        <div class="card">
+            <h2><span class="underline">Unsubscribe</span></h2>
+            <div id="loading">
+                <p>Loading your preferences...</p>
+            </div>
+
+            <div id="content" style="display: none">
+                <p id="intro"></p>
+                <div id="groups"></div>
+                <div class="buttons">
+                    <button
+                        class="btn-yes"
+                        id="btn-confirm"
+                        onclick="saveGroups()"
+                    >
+                        YES, UNSUBSCRIBE
+                    </button>
+                    <button class="btn-no" onclick="goBack()">NO</button>
+                </div>
+            </div>
+
+            <div id="message"></div>
+        </div>
+
+        <script>
+            var ctRetries = 0;
+            var CT_MAX_RETRIES = 100; // ~10s
+            var allGroups = [];
+            var targetIndex = -1;
+
+            window.onload = waitForCT;
+
+            function waitForCT() {
+                if (
+                    typeof $WZRK_WR !== "undefined" &&
+                    typeof $WZRK_WR.getEmail === "function"
+                ) {
+                    try {
+                        $WZRK_WR.getEmail(false, true); // (isReEncode, withGroups)
+                    } catch (e) {
+                        console.error("getEmail threw:", e);
+                        wzrk_email_fetched_failed(e);
+                    }
+                    return;
+                }
+                if (++ctRetries > CT_MAX_RETRIES) {
+                    wzrk_email_fetched_failed({
+                        error: "CT SDK never became ready",
+                    });
+                    return;
+                }
+                setTimeout(waitForCT, 100);
+            }
+
+            // True when the link is NOT a group-unsubscribe link (e.g. page_type=global / missing).
+            // This includes the mail client's native "Unsubscribe" button (List-Unsubscribe header).
+            function isNotGroupLink() {
+                if (typeof $WZRK_WR.isGlobalUnsubscribe === "function") {
+                    return !!$WZRK_WR.isGlobalUnsubscribe();
+                }
+                return (
+                    new URLSearchParams(window.location.search).get(
+                        "page_type",
+                    ) !== "group"
+                );
+            }
+
+            function showMessage(text, ok) {
+                document.getElementById("loading").style.display = "none";
+                document.getElementById("content").style.display = "none";
+                var m = document.getElementById("message");
+                m.className = ok ? "ok" : "";
+                m.style.display = "block";
+                m.textContent = text;
+            }
+
+            function setIntro(html, emailStr) {
+                document.getElementById("intro").innerHTML = html;
+                document.getElementById("email-display").textContent = emailStr;
+            }
+
+            function wzrk_email_fetched(emailStr, profile) {
+                document.getElementById("loading").style.display = "none";
+
+                if (
+                    !profile ||
+                    !profile.groups ||
+                    profile.groups.length === 0
+                ) {
+                    showMessage("No subscription groups found.", false);
+                    return;
+                }
+
+                $WZRK_WR.setSubscriptionGroups(profile.groups);
+                allGroups = $WZRK_WR.getSubscriptionGroups() || profile.groups;
+
+                // Works for both group and global links: pick the FIRST group the
+                // user is still subscribed to (not the group linked to the campaign).
+                targetIndex = -1;
+                for (var i = 0; i < allGroups.length; i++) {
+                    if (!allGroups[i].isUnsubscribed) {
+                        targetIndex = i;
+                        break;
+                    }
+                }
+
+                if (targetIndex === -1) {
+                    showMessage(
+                        "You've already unsubscribed from these emails.",
+                        false,
+                    );
+                    return;
+                }
+
+                var g = allGroups[targetIndex];
+                var container = document.getElementById("groups");
+                container.innerHTML = "";
+                var row = document.createElement("label");
+                row.className = "group-row";
+                var cb = document.createElement("input");
+                cb.type = "checkbox";
+                cb.className = "ct-unsub-group-input-item";
+                cb.dataset.name = g.name;
+                cb.checked = true; // checked = "unsubscribe me from this group"
+                var span = document.createElement("span");
+                span.textContent = g.name;
+                row.appendChild(cb);
+                row.appendChild(span);
+                container.appendChild(row);
+
+                setIntro(
+                    'Do you want to stop receiving the email type below at <span class="email" id="email-display"></span>?',
+                    emailStr,
+                );
+                document.getElementById("content").style.display = "block";
+            }
+
+            function saveGroups() {
+                var box = document.getElementsByClassName(
+                    "ct-unsub-group-input-item",
+                )[0];
+                var updated = [];
+                var anyChosen = !!(box && box.checked);
+                for (var i = 0; i < allGroups.length; i++) {
+                    var unsub =
+                        allGroups[i].isUnsubscribed ||
+                        (i === targetIndex && anyChosen);
+                    updated.push({
+                        name: allGroups[i].name,
+                        isUnsubscribed: unsub,
+                    });
+                }
+                if (!anyChosen) {
+                    showMessage(
+                        "No email types selected, so your preferences were not changed.",
+                        false,
+                    );
+                    return;
+                }
+                document.getElementById("btn-confirm").disabled = true;
+                $WZRK_WR.changeSubscriptionGroups(false, updated);
+            }
+
+            function wzrk_email_subscription(status) {
+                showMessage(
+                    "Your subscription preferences have been updated.",
+                    true,
+                );
+            }
+
+            function wzrk_email_subscription_failed(err) {
+                console.error("Update failed:", err);
+                document.getElementById("btn-confirm").disabled = false;
+                alert(
+                    "Sorry, we could not update your preferences. Please try again.",
+                );
+            }
+
+            function wzrk_email_fetched_failed(err) {
+                console.error("Fetch failed:", err);
+                showMessage(
+                    "Unable to load your subscription preferences. Please use the unsubscribe link directly from your email.",
+                    false,
+                );
+            }
+
+            function goBack() {
+                window.location.href = "https://www.yes.my/";
+            }
+        </script>
+    </body>
+</html>
